@@ -239,6 +239,11 @@ JumpScreen, AuthScreen {
     max-height: 100%;
 }
 
+#auth-controls {
+    dock: bottom;
+    height: auto;
+}
+
 #auth-buttons {
     align: right middle;
     height: 3;

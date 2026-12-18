@@ -51,22 +51,24 @@ class AuthScreen(textual.screen.ModalScreen[bool]):
         super().__init__()
         self._url = ""
         self._reply: Callable[[str], None] | None = None
+        self._finished = False
 
     def compose(self) -> textual.app.ComposeResult:
         with textual.containers.Container(id="auth-dialog") as dialog:
             dialog.border_title = "Log in"
             yield textual.containers.VerticalScroll(id="auth-log")
-            yield textual.widgets.Input(
-                password=True, placeholder="Password", id="auth-password"
-            )
-            with textual.containers.Horizontal(id="auth-buttons"):
-                yield textual.widgets.Button(
-                    "Open in browser", variant="primary", id="auth-open"
+            with textual.containers.Vertical(id="auth-controls"):
+                yield textual.widgets.Input(
+                    password=True, placeholder="Password", id="auth-password"
                 )
-                yield textual.widgets.Button("Copy URL", id="auth-copy")
-                yield textual.widgets.Button(
-                    "Cancel", variant="error", id="auth-cancel"
-                )
+                with textual.containers.Horizontal(id="auth-buttons"):
+                    yield textual.widgets.Button(
+                        "Open in browser", variant="primary", id="auth-open"
+                    )
+                    yield textual.widgets.Button("Copy URL", id="auth-copy")
+                    yield textual.widgets.Button(
+                        "Cancel", variant="error", id="auth-cancel"
+                    )
 
     def on_mount(self) -> None:
         for selector in ("#auth-password", "#auth-open", "#auth-copy"):
@@ -106,6 +108,20 @@ class AuthScreen(textual.screen.ModalScreen[bool]):
 
     def action_cancel(self) -> None:
         self.dismiss(True)  # noqa: FBT003
+
+    def finish(self) -> None:
+        """Close the screen, now or when the screens above it close."""
+        self._finished = True
+        self._close_finished()
+
+    def on_screen_resume(self) -> None:
+        self._close_finished()
+
+    def _close_finished(self) -> None:
+        # dismiss closes the top screen; another screen can be above this one
+        if self._finished and self.app.screen is self:
+            self._finished = False
+            self.dismiss(False)  # noqa: FBT003
 
 
 class AuthHandler:
@@ -158,9 +174,8 @@ class AuthHandler:
     def _finish(self) -> None:
         screen, self._screen = self._screen, None
         self._active = self._cancelled = False
-        # dismiss closes the top screen; another screen can be above this one
-        if screen is not None and screen is self._app.screen:
-            screen.dismiss(False)  # noqa: FBT003
+        if screen is not None:
+            screen.finish()
 
     async def _open(self) -> AuthScreen | None:
         if self._cancelled:

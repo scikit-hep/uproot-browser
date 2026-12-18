@@ -9,7 +9,7 @@ import pytest
 import skhep_testdata
 import textual.pilot
 import textual.widgets
-from conftest import wait_for_tree, wait_until
+from conftest import wait_for_tree, wait_for_workers, wait_until
 
 import uproot_browser.tui.left_panel
 from uproot_browser.backends import open_path
@@ -17,6 +17,7 @@ from uproot_browser.nodes import Node
 from uproot_browser.tui import auth
 from uproot_browser.tui.auth import AuthCancelledError, AuthHandler, AuthScreen
 from uproot_browser.tui.browser import Browser
+from uproot_browser.tui.left_panel import UprootTree
 
 URL = "https://example.org/device?user_code=ABC"
 EVENT = skhep_testdata.data_path("uproot-Event.root")
@@ -110,6 +111,60 @@ async def test_auth_no_url(executor: concurrent.futures.ThreadPoolExecutor) -> N
         assert not screen.query_one("#auth-password").display
         hold.set()
         await result(pilot, future)
+
+
+async def test_auth_long_log(executor: concurrent.futures.ThreadPoolExecutor) -> None:
+    """A long log scrolls and leaves the password and the buttons in view."""
+    async with Browser(EVENT).run_test() as pilot:
+        handler = AuthHandler(pilot.app)
+
+        def flow() -> str:
+            for number in range(20):
+                handler.show(f"Line {number}")
+            handler.show(f"Go to {URL}", URL)
+            return handler.ask_password("Enter a password:")
+
+        future = executor.submit(run_flow, handler, flow)
+        await wait_until(
+            pilot, lambda: getattr(pilot.app.focused, "id", "") == "auth-password"
+        )
+        screen = pilot.app.screen
+        dialog = screen.query_one("#auth-dialog").region
+        try:
+            for selector in ("#auth-password", "#auth-open", "#auth-cancel"):
+                assert dialog.contains_region(screen.query_one(selector).region)
+            assert screen.query_one("#auth-log").region.height > 1
+            await pilot.click("#auth-cancel")
+        finally:
+            # Release the thread if the checks fail
+            handler.close()
+        with pytest.raises(AuthCancelledError):
+            await result(pilot, future)
+
+
+async def test_auth_finish_below_screen(
+    executor: concurrent.futures.ThreadPoolExecutor,
+) -> None:
+    """A login that ends below another screen closes when that screen does."""
+    async with Browser(EVENT).run_test() as pilot:
+        handler = AuthHandler(pilot.app)
+        hold = threading.Event()
+
+        def flow() -> None:
+            handler.show("Starting")
+            hold.wait()
+
+        future = executor.submit(run_flow, handler, flow)
+        await wait_until(pilot, lambda: isinstance(pilot.app.screen, AuthScreen))
+        await pilot.press("ctrl+p")
+        palette = pilot.app.screen
+        assert not isinstance(palette, AuthScreen)
+        hold.set()
+        await result(pilot, future)
+        await pilot.pause()
+        assert pilot.app.screen is palette
+        await pilot.press("escape")
+        await wait_until(pilot, lambda: len(pilot.app.screen_stack) == 1)
 
 
 async def test_auth_cancel_password(
@@ -215,6 +270,28 @@ async def test_auth_install(monkeypatch: pytest.MonkeyPatch) -> None:
         # The handler is set before the open
         assert [type(handler) for handler in at_open] == [AuthHandler]
         assert module.handler is at_open[0]
+    assert module.handler is None
+
+
+async def test_auth_install_retry(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An open that failed and runs again keeps one handler."""
+    module = fake_pelicanfs(monkeypatch)
+    at_open: list[object] = []
+
+    def fake_open(_spec: str) -> Node:
+        at_open.append(module.handler)
+        if len(at_open) == 1:
+            raise OSError
+        return open_path(EVENT)
+
+    monkeypatch.setattr(uproot_browser.tui.left_panel, "open_path", fake_open)
+    async with Browser("osdf:///ospool/f.root").run_test() as pilot:
+        await wait_for_workers(pilot)
+        tree = pilot.app.query_one("#tree-view", UprootTree)
+        tree.root.collapse()
+        tree.root.expand()
+        await wait_for_tree(pilot)
+        assert at_open[0] is at_open[1]
     assert module.handler is None
 
 

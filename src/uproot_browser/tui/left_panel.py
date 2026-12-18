@@ -457,7 +457,8 @@ class UprootTree(textual.widgets.Tree[Node]):
         """Show a pelicanfs login in the app (load worker thread)."""
         # Here and not at startup: the import of pelicanfs is slow, and the
         # open that follows imports it in any case.
-        if not auth.needs_auth(spec):
+        # An open that failed runs again: the handler is already there
+        if self._remove_auth is not None or not auth.needs_auth(spec):
             return
         remove = auth.install(self.app)
         if remove is None:
