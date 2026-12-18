@@ -35,6 +35,8 @@ uproot-browser currently provides the following features (get help with `-h` or 
 - `plot` can be used to display a plot.
 - `tree` can be used to display a tree.
 - `browse` and `tree` also accept a directory, and show the ROOT files in it and in its subdirectories. Use `plot DIR:FILE.root/OBJECT` to plot an object in a file of a directory.
+- A file or a directory can be a remote URL (such as `https://`, `root://`, or `osdf://`). The filesystem package for the protocol must be installed, such as `aiohttp` for HTTP or `pelicanfs` for OSDF. End a remote directory URL with `/`.
+- `browse` shows the login for a protected `osdf://` or `pelican://` URL in a dialog (needs `pelicanfs` 2 or later).
 - `browse` provides a right-side axis panel with typed X and Y range controls.
 - The right-side panel can be shown or hidden with `t` (tools).
 - Drag the bar next to a side panel to resize it.

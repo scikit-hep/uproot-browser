@@ -71,7 +71,7 @@ def open_node(spec: str) -> Iterator[Node]:
 
     try:
         node = open_path(spec)
-    except (OSError, ValueError, KeyError) as err:
+    except (ImportError, OSError, ValueError, KeyError) as err:
         msg = f"Cannot open {spec!r}: {err}"
         raise click.ClickException(msg) from err
     with node:
