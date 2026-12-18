@@ -38,7 +38,7 @@ LOGIN = f"""\
 echo "Please navigate to the following URL and approve the request:"
 echo "{URL}"
 printf "Enter a password for the token file: "
-read password
+read password || exit 1  # no input after a cancel
 echo "$password" > password.txt
 echo "{TOKEN}"
 """
