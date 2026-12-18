@@ -151,7 +151,7 @@ class Node(ABC):
                 msg = f"{node.path!r} has no children, cannot look up {rest!r}"
                 raise KeyError(msg)
             key = _first_key(node, rest)
-            node = node.child(key)  # pylint: disable=no-member
+            node = node.child(key)
             rest = rest[len(key) :].lstrip(_SEPARATORS)
         return node
 

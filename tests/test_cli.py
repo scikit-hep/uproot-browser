@@ -179,3 +179,19 @@ def test_browse_opens_file_once(monkeypatch: pytest.MonkeyPatch) -> None:
     assert result.exit_code == 0, result.output
     assert len(opened) == 1
     assert opened[0].closed
+
+
+# A remote spec in browse opens in the TUI
+@pytest.mark.parametrize("command", ["tree", "plot"])
+def test_missing_filesystem_package(
+    command: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def open_path(_spec: str) -> None:
+        msg = 'HTTPFileSystem requires "requests" and "aiohttp" to be installed'
+        raise ImportError(msg)
+
+    monkeypatch.setattr("uproot_browser.backends.open_path", open_path)
+    result = CliRunner().invoke(main, [command, "https://example.org/f.root"])
+    output = _clean_error(result)
+    assert "Cannot open" in output
+    assert "aiohttp" in output
