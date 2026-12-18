@@ -85,6 +85,8 @@ dev = [
 
 [tool.uv]
 exclude-newer = "7 days"
+# pelicanfs 2.0.0 has the auth handler; remove after 2026-12-21
+exclude-newer-package = { pelicanfs = "2026-12-15T00:00:00Z" }
 
 [tool.hatch]
 version.source = "vcs"

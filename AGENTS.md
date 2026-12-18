@@ -17,7 +17,7 @@ prek -a --quiet                      # lint everything (ruff, mypy, etc. — pre
 uv run uproot-browser browse --testdata uproot-Event.root   # run the app against a testdata file
 ```
 
-Nox sessions (`nox -s lint | tests | pylint | minimums | build`) run the same things in isolated environments; `minimums` tests against lowest-direct dependency versions. mypy runs in `strict` mode over `src`. Ruff uses `select = ["ALL"]` with a curated ignore list — expect strict linting.
+Nox sessions (`nox -s lint | tests | pylint | minimums | build`) run the same things in isolated environments; `minimums` tests against lowest-direct dependency versions. `nox -s tests-pelicanfs` runs `tests/test_pelicanfs.py`: the login modal with the real pelicanfs and a fake `pelican` program (skipped without pelicanfs 2). mypy runs in `strict` mode over `src`. Ruff uses `select = ["ALL"]` with a curated ignore list — expect strict linting.
 
 ## Architecture
 
