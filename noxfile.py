@@ -49,6 +49,15 @@ def tests_image(session: nox.Session) -> None:
     session.run("pytest", *session.posargs)
 
 
+@nox.session(name="tests-pelicanfs")
+def tests_pelicanfs(session: nox.Session) -> None:
+    """
+    Run the tests that need pelicanfs (the login modal, not on Windows).
+    """
+    session.install("-e.", "--group=test", "pelicanfs>=2")
+    session.run("pytest", "tests/test_pelicanfs.py", *session.posargs)
+
+
 @nox.session(venv_backend="uv")
 def minimums(session: nox.Session) -> None:
     """

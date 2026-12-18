@@ -17,7 +17,7 @@ prek -a --quiet                      # lint everything (ruff, mypy, etc. — pre
 uv run uproot-browser browse --testdata uproot-Event.root   # run the app against a testdata file
 ```
 
-Nox sessions (`nox -s lint | tests | pylint | minimums | build`) run the same things in isolated environments; `minimums` tests against lowest-direct dependency versions. mypy runs in `strict` mode over `src`. Ruff uses `select = ["ALL"]` with a curated ignore list — expect strict linting.
+Nox sessions (`nox -s lint | tests | pylint | minimums | build`) run the same things in isolated environments; `minimums` tests against lowest-direct dependency versions. `nox -s tests-pelicanfs` runs `tests/test_pelicanfs.py`: the login modal with the real pelicanfs and a fake `pelican` program (skipped without pelicanfs 2). mypy runs in `strict` mode over `src`. Ruff uses `select = ["ALL"]` with a curated ignore list — expect strict linting.
 
 ## Architecture
 
@@ -45,6 +45,8 @@ Communication is **message-driven** (`messages.py` defines `UprootSelected`, `Re
 5. Every wait in a worker thread runs in `StatusBar.running(label)` (`tui/status.py`), which shows a box with the label and a progress bar above the footer after a short delay; the old plot stays until the new one is ready. The bar has no percentage until the work calls `uproot_browser.progress.report(fraction)` (`progress.py`, a context variable, so a backend reports without any TUI import). The uproot columns read one basket or cluster range at a time to report, only when a listener is set. The render worker also installs `progress.cancel_when`, so a report in a superseded render raises `progress.CancelledError` and the read stops early. A spec without a `root` from the caller (a remote one from `browse`) opens in a load worker too.
 
 Plotext theme dictionaries are registered through `add_theme` (`plotext_compat.py`), called at import time in `browser.py`, to match light/dark terminal backgrounds. `d` ("Dump & Quit") exits printing equivalent Python code to reproduce the current plot: `tui/plot.py:dump_header` opens the file(s) through the selected node's `Root` and binds `item` (or `x_item`/`y_item`), then the plot item appends the node's `dump_hist`, the expression, and the drawing code. Press `/` to open a fuzzy finder over tree nodes (`tui/jump.py`); `UprootTree.request_jump_candidates` builds the list in a worker and caches it for each file.
+
+`tui/auth.py` shows the pelicanfs login (OIDC device flow) in a modal: for an `osdf://` or `pelican://` spec, the load worker sets an `AuthHandler` through `pelicanfs.set_auth_handler` (if pelicanfs has it) before it opens the root. pelicanfs calls the handler from the fsspec I/O thread, polls `cancelled()` while pelican runs, and calls `finish()` at the end, which closes the `AuthScreen`.
 
 Tests use Textual's `run_test()` pilot harness (`pytest-asyncio` in auto mode). Note the double `await pilot.pause()` after actions that trigger the threaded plot worker — the second wait lets a posted `RenderFailed` settle. The render replaces `view_widget.item` to give it a size, so read the item again after a render.
 

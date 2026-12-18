@@ -77,6 +77,10 @@ jobs:
       - name: Test with the image extra
         run: nox -s tests-image
 
+      - name: Test with pelicanfs
+        if: matrix.python-version == '3.13' && runner.os != 'Windows'
+        run: nox -s tests-pelicanfs
+
       - name: Test minimum versions
         if: matrix.python-version == '3.11' || matrix.python-version == '3.13'
         run: nox -s minimums
