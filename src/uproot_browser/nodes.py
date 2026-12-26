@@ -413,11 +413,16 @@ class Pair(Plottable):
         if x_entries != y_entries:
             msg = f"{self.x.name} has {x_entries} entries, but {self.y.name} has {y_entries}"
             raise ValueError(msg)
-        # A per-entry value broadcasts against a per-item (jagged) value
         with progress.span(0, 0.5):
             x_read = self.x.read()
         with progress.span(0.5, 1):
             y_read = self.y.read()
+        # Awkward aligns regular dimensions from the right. Keep entries on
+        # axis 0 by adding missing dimensions after the per-entry values.
+        while x_read.ndim < y_read.ndim:
+            x_read = x_read[..., None]
+        while y_read.ndim < x_read.ndim:
+            y_read = y_read[..., None]
         x_array, y_array = ak.broadcast_arrays(x_read, y_read)
         x = np.asarray(ak.ravel(x_array), dtype=float)
         y = np.asarray(ak.ravel(y_array), dtype=float)
@@ -440,7 +445,12 @@ class Pair(Plottable):
             import awkward as ak
             import hist
             import numpy as np
-            x, y = ak.broadcast_arrays({x_source}, {y_source})
+            x, y = {x_source}, {y_source}
+            while x.ndim < y.ndim:
+                x = x[..., None]
+            while y.ndim < x.ndim:
+                y = y[..., None]
+            x, y = ak.broadcast_arrays(x, y)
             x = np.asarray(ak.ravel(x), dtype=float)
             y = np.asarray(ak.ravel(y), dtype=float)
             finite = np.isfinite(x) & np.isfinite(y)

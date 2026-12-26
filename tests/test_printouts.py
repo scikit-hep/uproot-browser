@@ -777,6 +777,32 @@ def test_pair_histogram_broadcasts_per_entry_values() -> None:
     assert pair.plottable
 
 
+@pytest.mark.parametrize(("x", "y"), [("energy", "hits"), ("hits", "energy")])
+@pytest.mark.parametrize(("entries", "size"), [(3, 1), (2, 2), (3, 2)])
+def test_pair_fixed_size_branch(
+    tmp_path: pathlib.Path, x: str, y: str, entries: int, size: int
+) -> None:
+    """Every hit has the same value as its event, so only diagonal bins fill."""
+    path = tmp_path / "events.root"
+    energy = np.arange(entries, dtype=float)
+    with uproot.recreate(path) as out:
+        tree = out.mktree("events", {"energy": np.float64, "hits": f"{size} * float64"})
+        tree.extend(
+            {"energy": energy, "hits": np.repeat(energy[:, None], size, axis=1)}
+        )
+
+    with uproot.open(path) as upfile:
+        pair = _pair(upfile, f"events/{x}", f"events/{y}")
+        expected = size * np.eye(entries)
+        np.testing.assert_array_equal(
+            pair.to_histogram(bins=entries).values(), expected
+        )
+
+        namespace = {"x_item": pair.x.item, "y_item": pair.y.item}
+        exec(pair.dump_hist(width=entries), namespace)
+        np.testing.assert_array_equal(namespace["h"].values(), expected)
+
+
 @pytest.mark.parametrize(
     ("x", "y"),
     [
