@@ -7,13 +7,16 @@ import re
 import shutil
 import sys
 import warnings
+from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
+import awkward as ak
 import hist
 import numpy as np
 import pytest
 import rich.console
 import uproot
+from rich.text import Text
 from skhep_testdata import data_path
 
 import uproot_browser.nodes
@@ -775,6 +778,44 @@ def test_pair_histogram_broadcasts_per_entry_values() -> None:
     assert [ax.label for ax in histogram.axes] == ["fNtrack", "fTracks.fPx"]
     assert histogram.sum(flow=True) == np.sum(ntrack)
     assert pair.plottable
+
+
+class _ArrayColumn(Column):
+    """An in-memory numeric column that can contain missing values."""
+
+    numeric = True
+    typename = "double"
+
+    def __init__(self, name: str, values: ak.Array) -> None:
+        super().__init__(SimpleNamespace(name=name, values=values), key=name)
+
+    @property
+    def entry_count(self) -> int:
+        return len(self.item.values)
+
+    def read(self) -> ak.Array:
+        return self.item.values
+
+    def read_source(self, var: str) -> str:
+        return f"{var}.values"
+
+    def meta(self) -> uproot_browser.nodes.MetaDict:
+        return {"label_icon": "", "label_text": Text(self.name)}
+
+
+@pytest.mark.parametrize("event_first", [True, False])
+def test_pair_skips_missing_event_values(*, event_first: bool) -> None:
+    event = _ArrayColumn("event", ak.Array([1.0, None, 3.0]))
+    hits = _ArrayColumn("hits", ak.Array([[10.0, 20.0], [5.0], [30.0]]))
+    pair = Pair(event, hits) if event_first else Pair(hits, event)
+    expected = np.array([[1, 1, 0], [0, 0, 0], [0, 0, 1]])
+    if not event_first:
+        expected = expected.T
+
+    np.testing.assert_array_equal(pair.to_histogram(bins=3).values(), expected)
+    namespace = {"x_item": pair.x.item, "y_item": pair.y.item}
+    exec(pair.dump_hist(width=3), namespace)
+    np.testing.assert_array_equal(namespace["h"].values(), expected)
 
 
 @pytest.mark.parametrize(("x", "y"), [("energy", "hits"), ("hits", "energy")])
